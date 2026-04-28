@@ -2,9 +2,9 @@ import { DynamicTheme } from "@/components/dynamic-theme";
 import { SignInWithIdp } from "@/components/sign-in-with-idp";
 import { Translated } from "@/components/translated";
 import { UsernameForm } from "@/components/username-form";
+import { resolveOrganization } from "@/lib/server/org-resolution";
 import { getServiceConfig } from "@/lib/service-url";
-import { getActiveIdentityProviders, getBrandingSettings, getDefaultOrg, getLoginSettings } from "@/lib/zitadel";
-import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
+import { getActiveIdentityProviders, getBrandingSettings, getLoginSettings } from "@/lib/zitadel";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
@@ -19,8 +19,8 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const loginName = searchParams?.loginName;
   const requestId = searchParams?.requestId;
-  const organization = searchParams?.organization;
   const orgDomain = searchParams?.orgDomain;
+  const primaryDomain = searchParams?.primaryDomain;
   const submit: boolean = searchParams?.submit === "true";
 
   // With an org domain suffix the login name may only be the local part (the
@@ -31,24 +31,38 @@ export default async function Page(props: { searchParams: Promise<Record<string 
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
 
-  let defaultOrganization;
-  if (!organization) {
-    const org: Organization | null = await getDefaultOrg({ serviceConfig });
-    if (org) {
-      defaultOrganization = org.id;
-    }
-  }
+  // The loginname form supports two distinct org concepts:
+  //   - `explicitOrganization` is the org the user (or upstream auth request)
+  //     explicitly asked for via `?organization=<id>`. We pass it through to
+  //     the form so user discovery is scoped to that org.
+  //   - `effectiveOrganization` is the org we picked for fetching settings,
+  //     branding and IDPs. When no explicit org is given we use the resolver
+  //     (primaryDomain query → host inference → instance default).
+  // Email-domain discovery in `sendLoginname` runs independently and may pick
+  // yet another org based on the entered username.
+  const explicitOrganization = searchParams?.organization;
+  const { organization: resolvedOrganization, defaultOrganization } = await resolveOrganization({
+    headers: _headers,
+    serviceConfig,
+    queryOrganization: explicitOrganization,
+    queryPrimaryDomain: primaryDomain,
+  });
+  const effectiveOrganization = explicitOrganization ?? resolvedOrganization;
+  // Carry the resolver outcome through to the form as the fallback org so
+  // `sendLoginname` keeps using the right loginPolicy when the user hasn't
+  // picked an org explicitly.
+  const fallbackOrganization = explicitOrganization ? defaultOrganization : resolvedOrganization;
 
-  const loginSettings = await getLoginSettings({ serviceConfig, organization: organization ?? defaultOrganization });
+  const loginSettings = await getLoginSettings({ serviceConfig, organization: effectiveOrganization });
 
   const identityProviders = await getActiveIdentityProviders({
     serviceConfig,
-    orgId: organization ?? defaultOrganization,
+    orgId: effectiveOrganization,
   }).then((resp) => {
     return resp.identityProviders;
   });
 
-  const branding = await getBrandingSettings({ serviceConfig, organization: organization ?? defaultOrganization });
+  const branding = await getBrandingSettings({ serviceConfig, organization: effectiveOrganization });
 
   return (
     <DynamicTheme branding={branding}>
@@ -66,8 +80,9 @@ export default async function Page(props: { searchParams: Promise<Record<string 
           <UsernameForm
             loginName={loginName}
             requestId={requestId}
-            organization={organization} // stick to "organization" as we still want to do user discovery based on the searchParams not the default organization, later the organization is determined by the found user
-            defaultOrganization={defaultOrganization}
+            organization={explicitOrganization}
+            defaultOrganization={fallbackOrganization}
+            primaryDomain={primaryDomain}
             loginSettings={loginSettings}
             suffix={orgDomain}
             hideSuffix={branding?.hideLoginNameSuffix}
@@ -81,7 +96,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
             <SignInWithIdp
               identityProviders={identityProviders}
               requestId={requestId}
-              organization={organization}
+              organization={effectiveOrganization}
               postErrorRedirectUrl="/loginname"
               loginHint={idpLoginHint}
               showLabel={loginSettings?.allowLocalAuthentication}

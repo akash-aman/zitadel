@@ -357,6 +357,9 @@
     "errors": {
       "couldNotCreateUser": "Could not create user",
       "couldNotCreateSession": "Could not create session",
+      "couldNotGetLoginSettings": "Could not load the registration settings for this organization",
+      "registerNotAllowed": "Registration is not allowed for this organization",
+      "localAuthenticationNotAllowed": "Password registration is not allowed for this organization",
       "userNotFound": "User not found in the system",
       "couldNotLinkIDP": "Could not link IDP to user",
       "couldNotRegisterUser": "Could not register user"
