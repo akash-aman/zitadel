@@ -25,6 +25,12 @@ type Props = {
   loginSettings: LoginSettings | undefined;
   organization?: string;
   defaultOrganization?: string;
+  /**
+   * Primary domain that resolved to the active organization (e.g. via
+   * subdomain or `?primaryDomain=` query). Forwarded to /register so the
+   * registration page picks the same organization as the login screen.
+   */
+  primaryDomain?: string;
   suffix?: string;
   submit: boolean;
   allowRegister: boolean;
@@ -35,6 +41,7 @@ export function UsernameForm({
   requestId,
   organization,
   defaultOrganization,
+  primaryDomain,
   suffix,
   loginSettings,
   submit,
@@ -118,8 +125,15 @@ export function UsernameForm({
               className="hover:text-primary-light-500 dark:hover:text-primary-dark-500 text-sm transition-all"
               onClick={() => {
                 const registerParams = new URLSearchParams();
-                if (organization) {
-                  registerParams.append("organization", organization);
+                // Prefer the explicit org if present; otherwise propagate the
+                // org that the login page resolved (host/primaryDomain/default)
+                // so /register is gated on the same loginPolicy.
+                const orgToForward = organization ?? defaultOrganization;
+                if (orgToForward) {
+                  registerParams.append("organization", orgToForward);
+                }
+                if (primaryDomain) {
+                  registerParams.append("primaryDomain", primaryDomain);
                 }
                 if (requestId) {
                   registerParams.append("requestId", requestId);
