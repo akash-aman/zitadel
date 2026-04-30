@@ -280,20 +280,8 @@ export class AuthUserDetailComponent implements OnInit {
   }
 
   public resendEmailVerification(user: User): void {
-    const humanUser = this.humanUser(user);
-    const email = humanUser?.type?.value?.email?.email;
-    if (!email) {
-      return;
-    }
-    // Use UserService.setEmail (session-scoped, no admin membership required)
-    // instead of ManagementService.resendHumanEmailVerification which requires
-    // ORG_OWNER or higher and fails for self-registered users.
-    this.userService
-      .setEmail({
-        userId: user.userId,
-        email,
-        verification: { case: 'sendCode', value: {} },
-      })
+    this.newMgmtService
+      .resendHumanEmailVerification(user.userId)
       .then(() => {
         this.toast.showInfo('USER.TOAST.EMAILVERIFICATIONSENT', true);
         this.invalidateUser().then();
