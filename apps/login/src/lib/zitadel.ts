@@ -467,8 +467,8 @@ export async function addHumanUser({ serviceConfig, email, firstName, lastName, 
     email: {
       email,
       verification: {
-        case: "isVerified",
-        value: false,
+        case: "sendCode",
+        value: {},
       },
     },
     username: email,
