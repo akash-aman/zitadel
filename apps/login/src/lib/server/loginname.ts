@@ -52,10 +52,18 @@ export async function sendLoginname(command: SendLoginnameCommand) {
     return { error: t("errors.couldNotGetLoginSettings") };
   }
 
+  // Scope the user search to the host-resolved organization when the caller
+  // didn't pass an explicit `?organization=` query param. Without this fallback
+  // the listUsers call runs without an organizationId filter and matches users
+  // across every org in the instance — which produces "Multiple users found"
+  // in true multi-tenant deployments where the same email exists in several
+  // orgs (e.g. alice@gmail.com registered separately on saas, wpx, watchparty).
+  const searchOrganizationId = command.organization || command.defaultOrganization;
+
   let searchUsersRequest: SearchUsersCommand = {
     serviceConfig,
     searchValue: command.loginName,
-    organizationId: command.organization,
+    organizationId: searchOrganizationId,
     loginSettings: loginSettingsByContext,
     suffix: command.suffix,
   };
@@ -499,7 +507,10 @@ export async function sendLoginname(command: SendLoginnameCommand) {
   logger.debug("User not found (0 potential users), checking registration options");
 
   // user not found, perform organization discovery if no org context provided
-  let discoveredOrganization = command.organization;
+  // Fall back to the host-resolved org (defaultOrganization) so registration
+  // happens in the right tenant when the user typed an unknown email on a
+  // subdomain like saas.auth.xcode.cx.
+  let discoveredOrganization = command.organization || command.defaultOrganization;
   let effectiveLoginSettings = loginSettingsByContext;
 
   if (!command.organization && command.defaultOrganization) {
