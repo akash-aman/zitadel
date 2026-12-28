@@ -1,7 +1,9 @@
-import { getDefaultOrg, getOrgsByDomain, ServiceConfig } from "@/lib/zitadel";
+import "server-only";
+
+import { getDefaultOrg, getOrgsByDomain, ServiceConfig } from "@/lib/server/zitadel";
 import { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/headers";
-import { createLogger } from "../logger";
 import { getInstanceHost, getPublicHost } from "./host";
+import { createLogger } from "./logger";
 
 const logger = createLogger("org-resolution");
 
