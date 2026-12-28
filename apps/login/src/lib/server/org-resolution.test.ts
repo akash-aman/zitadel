@@ -196,18 +196,27 @@ describe("resolveOrganization", () => {
     });
   });
 
-  test("does not perform host lookup when host equals instance host", async () => {
-    mockGetPublicHost.mockReturnValue("auth.example.com");
-    mockGetInstanceHost.mockReturnValue("auth.example.com");
+  test("resolves the org by exact host when host equals instance host", async () => {
+    mockGetInstanceHost.mockReturnValue("wpx.auth.example.com");
+    mockGetPublicHost.mockReturnValue("wpx.auth.example.com");
+    mockGetOrgsByDomain.mockResolvedValueOnce({ result: [{ id: "wpx-org" }] });
 
     const result = await resolveOrganization({ headers, serviceConfig });
 
-    expect(mockGetOrgsByDomain).not.toHaveBeenCalled();
-    expect(result).toEqual({
-      organization: "default-org",
-      defaultOrganization: "default-org",
-      source: "default",
-    });
+    expect(mockGetOrgsByDomain).toHaveBeenCalledTimes(1);
+    expect(mockGetOrgsByDomain).toHaveBeenCalledWith({ serviceConfig, domain: "wpx.auth.example.com" });
+    expect(result).toEqual({ organization: "wpx-org", defaultOrganization: "default-org", source: "host" });
+  });
+
+  test("uses the default org on the instance host without trying its leading label", async () => {
+    mockGetInstanceHost.mockReturnValue("auth.example.com");
+    mockGetPublicHost.mockReturnValue("auth.example.com");
+
+    const result = await resolveOrganization({ headers, serviceConfig });
+
+    expect(mockGetOrgsByDomain).toHaveBeenCalledTimes(1);
+    expect(mockGetOrgsByDomain).toHaveBeenCalledWith({ serviceConfig, domain: "auth.example.com" });
+    expect(result).toEqual({ organization: "default-org", defaultOrganization: "default-org", source: "default" });
   });
 
   test("returns 'none' source when no default org is configured and nothing else matches", async () => {
@@ -253,8 +262,10 @@ describe("orgDomainCandidates", () => {
     expect(orgDomainCandidates("test.localhost", "localhost")).toEqual(["test.localhost", "test"]);
   });
 
-  test("returns empty list when host equals instance host", () => {
-    expect(orgDomainCandidates("auth.example.com", "auth.example.com")).toEqual([]);
+  test("returns only the exact host when host equals instance host", () => {
+    expect(orgDomainCandidates("auth.example.com", "auth.example.com")).toEqual(["auth.example.com"]);
+    expect(orgDomainCandidates("auth.example.com:443", "auth.example.com")).toEqual(["auth.example.com"]);
+    expect(orgDomainCandidates("zitadel", "zitadel")).toEqual([]);
   });
 
   test("strips port before comparing", () => {

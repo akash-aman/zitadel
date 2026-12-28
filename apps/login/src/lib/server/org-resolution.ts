@@ -47,7 +47,8 @@ export type ResolveOrganizationCommand = {
  *      accepted when exactly one org matches.
  *   3. Host / subdomain — the public host (and its leading label) are tried
  *      against the verified-domain index. Only accepted when exactly one org
- *      matches and the public host is not the bare instance host.
+ *      matches. The leading label is skipped when the public host equals the
+ *      instance host.
  *   4. Instance default organization (also returned as `defaultOrganization`).
  *
  * The host-based lookup is best-effort: when there is no unique match we fall
@@ -132,8 +133,9 @@ async function lookupOrgFromHost(headers: ReadonlyHeaders, serviceConfig: Servic
  *
  * Skipped scenarios (returns `[]`):
  *   - empty host, bare `localhost`, IP literals (IPv4 and bracketed IPv6),
- *   - the public host equals the instance host (no subdomain to discover),
- *   - single-label hosts when no instance host context exists.
+ *   - single-label hosts.
+ *
+ * When the public host equals the instance host, only the exact host is tried.
  */
 export function orgDomainCandidates(publicHost: string, instanceHost: string | null): string[] {
   const host = stripPort(publicHost).toLowerCase();
@@ -142,8 +144,12 @@ export function orgDomainCandidates(publicHost: string, instanceHost: string | n
   }
 
   const instance = instanceHost ? stripPort(instanceHost).toLowerCase() : "";
+  // `getInstanceHost` falls back to the `host` header, so without a proxy that
+  // sets `x-zitadel-instance-host` both hosts are always equal, also on an org
+  // subdomain that is registered as an instance domain. Try the exact host only:
+  // the leading label of the real instance host must not select an org.
   if (instance && host === instance) {
-    return [];
+    return host.includes(".") ? [host] : [];
   }
 
   if (instance && host.endsWith(`.${instance}`)) {
