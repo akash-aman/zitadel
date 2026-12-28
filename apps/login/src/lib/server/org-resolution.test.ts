@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { orgDomainCandidates, resolveOrganization } from "./org-resolution";
 
-vi.mock("../zitadel", () => ({
+vi.mock("./zitadel", () => ({
   getDefaultOrg: vi.fn(),
   getOrgsByDomain: vi.fn(),
 }));
@@ -11,7 +11,7 @@ vi.mock("./host", () => ({
   getPublicHost: vi.fn(),
 }));
 
-vi.mock("../logger", () => ({
+vi.mock("./logger", () => ({
   createLogger: () => ({
     debug: vi.fn(),
     info: vi.fn(),
@@ -32,7 +32,7 @@ describe("resolveOrganization", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
 
-    const { getDefaultOrg, getOrgsByDomain } = await import("../zitadel");
+    const { getDefaultOrg, getOrgsByDomain } = await import("./zitadel");
     const { getInstanceHost, getPublicHost } = await import("./host");
 
     mockGetDefaultOrg = vi.mocked(getDefaultOrg);
